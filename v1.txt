@@ -1,0 +1,98 @@
+#include <LovyanGFX.hpp>
+
+// --- あなたが見つけた黄金設定をロード ---
+class LGFX_Config : public lgfx::LGFX_Device {
+  lgfx::Panel_ST7796  _panel_instance;
+  lgfx::Bus_SPI       _bus_instance;
+  lgfx::Light_PWM     _light_instance;
+  lgfx::Touch_XPT2046 _touch_instance; // タッチを追加！
+
+public:
+  LGFX_Config() {
+    {
+      auto cfg = _bus_instance.config();
+      cfg.spi_host = VSPI_HOST;
+      cfg.spi_mode = 0;
+      cfg.freq_write = 40000000;
+      cfg.pin_sclk = 14; 
+      cfg.pin_mosi = 13; 
+      cfg.pin_miso = 12; 
+      cfg.pin_dc   = 2;  
+      _bus_instance.config(cfg);
+      _panel_instance.setBus(&_bus_instance);
+    }
+    {
+      auto cfg = _panel_instance.config();
+      cfg.pin_cs           = 15; 
+      cfg.pin_rst          = -1; 
+      cfg.panel_width      = 320;
+      cfg.panel_height     = 480;
+      _panel_instance.config(cfg);
+    }
+    {
+      auto cfg = _light_instance.config();
+      cfg.pin_bl = 27; // 黄金の27番
+      _light_instance.config(cfg);
+      _panel_instance.setLight(&_light_instance);
+    }
+    { // タッチパネルの設定 (LCD Wikiより)
+      auto cfg = _touch_instance.config();
+      cfg.pin_cs = 33;    // タッチ用CS
+      cfg.x_min = 300;    // 補正値（あとで調整可能）
+      cfg.x_max = 3900;
+      cfg.y_min = 200;
+      cfg.y_max = 3700;
+      cfg.bus_shared = true; 
+      _touch_instance.config(cfg);
+      _panel_instance.setTouch(&_touch_instance);
+    }
+    setPanel(&_panel_instance);
+  }
+};
+
+LGFX_Config lcd;
+
+void setup() {
+  lcd.init();
+  lcd.setRotation(1); // 横向きで見やすく！
+  
+  // メニュー画面の描画
+  lcd.fillScreen(TFT_BLACK);
+  
+  // タイトルバー
+  lcd.fillRect(0, 0, 480, 40, TFT_BLUE);
+  lcd.setTextColor(TFT_WHITE);
+  lcd.setTextSize(2);
+  lcd.setCursor(10, 10);
+  lcd.println("ESP32 HACKER MENU v1.0");
+
+  // ボタン1: BLOBMAN KICK
+  lcd.drawRoundRect(50, 80, 180, 80, 10, TFT_GREEN);
+  lcd.setCursor(70, 110);
+  lcd.println("BLOBMAN KICK");
+
+  // ボタン2: SYSTEM INFO
+  lcd.drawRoundRect(250, 80, 180, 80, 10, TFT_CYAN);
+  lcd.setCursor(275, 110);
+  lcd.println("SYS INFO");
+}
+
+void loop() {
+  uint16_t x, y;
+  if (lcd.getTouch(&x, &y)) {
+    // どこが触られたか判定
+    if (y > 80 && y < 160) {
+      if (x > 50 && x < 230) {
+        // Blobman Kick ボタンが押された！
+        lcd.fillRoundRect(50, 80, 180, 80, 10, TFT_RED);
+        lcd.setCursor(70, 110);
+        lcd.println("EXECUTING...");
+        delay(1000);
+        lcd.fillRoundRect(50, 80, 180, 80, 10, TFT_BLACK);
+        lcd.drawRoundRect(50, 80, 180, 80, 10, TFT_GREEN);
+        lcd.setCursor(70, 110);
+        lcd.println("BLOBMAN KICK");
+      }
+    }
+  }
+}
